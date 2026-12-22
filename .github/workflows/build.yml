@@ -1,33 +1,52 @@
-yaml
-name: Java CI with Gradle
+name: Build
 
 on:
   push:
-    branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
-
-permissions:
-  contents: read
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 21
+      - name: Set up Java
         uses: actions/setup-java@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          distribution: temurin
+          java-version: 21
 
-      - name: Setup Gradle
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 9.2.1
 
-      - name: Build with Gradle
-        # Change './app' to the folder where your build.gradle file is located (or remove this line if it's in the root)
-        working-directory: ./app
+      - name: Find Gradle project
+        id: find
+        run: |
+          shopt -s nullglob
+          for z in *.zip; do unzip -oq "$z" -d unzipped; done
+
+          file=$(find . -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'build.gradle' -o -name 'build.gradle.kts' \) | awk '{ print length, $0 }' | sort -n | sed -n '1p' | cut -d' ' -f2-)
+
+          if [ -z "$file" ]; then
+            echo "::error::No Gradle files found. Files in this repo:"
+            find . -type f -not -path './.git/*'
+            exit 1
+          fi
+
+          echo "Found $file"
+          echo "dir=$(dirname "$file")" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        working-directory: ${{ steps.find.outputs.dir }}
         run: gradle build --no-daemon
+
+      - name: Upload jar
+        uses: actions/upload-artifact@v4
+        with:
+          name: mod-jar
+          path: ${{ steps.find.outputs.dir }}/build/libs/*.jar
