@@ -33,17 +33,41 @@ jobs:
           file=$(find . -type f \( -name 'settings.gradle' -o -name 'settings.gradle.kts' -o -name 'build.gradle' -o -name 'build.gradle.kts' \) | awk '{ print length, $0 }' | sort -n | sed -n '1p' | cut -d' ' -f2-)
 
           if [ -z "$file" ]; then
-            echo "::error::No Gradle files found. Files in this repo:"
-            find . -type f -not -path './.git/*'
+            echo "::error::No Gradle files found."
             exit 1
           fi
 
-          echo "Found $file"
           echo "dir=$(dirname "$file")" >> "$GITHUB_OUTPUT"
+
+      - name: Add Maven mirror
+        run: |
+          cat > "$RUNNER_TEMP/mirror.gradle" <<'EOF'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+          beforeSettings { settings ->
+              settings.pluginManagement.repositories {
+                  maven { url = mirror }
+                  maven { url = 'https://maven.fabricmc.net/' }
+                  gradlePluginPortal()
+              }
+          }
+
+          gradle.beforeProject { project ->
+              project.repositories.maven { url = mirror }
+          }
+          EOF
 
       - name: Build
         working-directory: ${{ steps.find.outputs.dir }}
-        run: gradle build --no-daemon
+        run: |
+          for attempt in 1 2 3; do
+            gradle build --no-daemon --init-script "$RUNNER_TEMP/mirror.gradle" && exit 0
+            if [ "$attempt" -lt 3 ]; then
+              echo "Attempt $attempt failed, waiting before retrying..."
+              sleep 60
+            fi
+          done
+          exit 1
 
       - name: Upload jar
         uses: actions/upload-artifact@v4
