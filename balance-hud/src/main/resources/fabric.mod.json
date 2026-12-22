@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "balancehud",
+  "version": "${version}",
+  "name": "Balance HUD",
+  "description": "Snow-capped balance HUD, profit tracker, game min/max HUD with green/red payment popups, and Twitch chat giveaway entries.",
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["com.balancehud.BalanceHudClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.18.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
